@@ -12,8 +12,14 @@ import {
     TrendingUp
 } from 'lucide-react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
+// eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
-import { fetchNotifications, markAllAsRead } from '../../redux/slices/notificationSlice';
+import {
+    fetchNotifications,
+    markNotificationRead,
+    markAllNotificationsRead
+} from '../../redux/slices/notificationSlice';
+import { fetchProjects } from '../../redux/slices/projectSlice';
 
 const Navbar = () => {
     const { user } = useSelector((state) => state.auth);
@@ -32,7 +38,22 @@ const Navbar = () => {
 
     useEffect(() => {
         dispatch(fetchNotifications());
+        const interval = setInterval(() => {
+            dispatch(fetchNotifications());
+        }, 30000);
+        return () => clearInterval(interval);
     }, [dispatch]);
+
+    const handleNotificationClick = (n) => {
+        if (!n.isRead) {
+            dispatch(markNotificationRead(n._id));
+        }
+        setIsNotificationsOpen(false);
+        if (n.relatedResource?.resourceType === 'Project' && n.relatedResource?.resourceId) {
+            dispatch(fetchProjects());
+            navigate(`/projects/${n.relatedResource.resourceId}`);
+        }
+    };
 
     const getPageTitle = () => {
         const path = location.pathname;
@@ -95,8 +116,12 @@ const Navbar = () => {
                     {/* Notifications Trigger */}
                     <button
                         onClick={() => {
-                            setIsNotificationsOpen(!isNotificationsOpen);
+                            const nextOpen = !isNotificationsOpen;
+                            setIsNotificationsOpen(nextOpen);
                             setIsSearchOpen(false);
+                            if (nextOpen) {
+                                dispatch(fetchNotifications());
+                            }
                         }}
                         className={`w-9 h-9 rounded-lg hover:bg-slate-50 transition-all flex items-center justify-center relative ${isNotificationsOpen ? 'text-black bg-slate-50' : 'text-slate-300'}`}
                     >
@@ -164,21 +189,51 @@ const Navbar = () => {
                                         <span className="bg-rose-500 text-white text-[8px] font-black px-2 py-0.5 rounded-full">{unseenCount} NEW</span>
                                     )}
                                 </div>
-                                <div className="max-h-80 overflow-y-auto custom-scrollbar">
-                                    {/* Empty state instead of demo data */}
-                                    <div className="p-10 text-center">
-                                        <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 opacity-50">
-                                            <Bell size={20} className="text-slate-300" />
+                                <div className="max-h-80 overflow-y-auto custom-scrollbar divide-y divide-slate-50">
+                                    {notifications.length === 0 ? (
+                                        <div className="p-10 text-center">
+                                            <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 opacity-50">
+                                                <Bell size={20} className="text-slate-300" />
+                                            </div>
+                                            <p className="text-[10px] font-black text-slate-900 uppercase tracking-tight italic">System Clean</p>
+                                            <p className="text-[8px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-1">No active alerts detected</p>
                                         </div>
-                                        <p className="text-[10px] font-black text-slate-900 uppercase tracking-tight italic">System Clean</p>
-                                        <p className="text-[8px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-1">No active alerts detected</p>
-                                    </div>
+                                    ) : (
+                                        notifications.map((n) => (
+                                            <button
+                                                key={n._id}
+                                                type="button"
+                                                onClick={() => handleNotificationClick(n)}
+                                                className={`w-full text-left p-3.5 hover:bg-slate-50 transition-colors flex items-start gap-3 ${!n.isRead ? 'bg-slate-50/70' : 'bg-white'}`}
+                                            >
+                                                <span className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${!n.isRead ? 'bg-rose-500' : 'bg-slate-200'}`} />
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="text-[10px] font-black text-slate-900 uppercase tracking-tight truncate">
+                                                        {n.title || 'Project Update'}
+                                                    </p>
+                                                    <p className="text-[10px] font-semibold text-slate-500 leading-snug mt-0.5 line-clamp-2">
+                                                        {n.message}
+                                                    </p>
+                                                    {n.createdAt && (
+                                                        <p className="text-[8px] font-bold text-slate-400 uppercase tracking-wider mt-1">
+                                                            {new Date(n.createdAt).toLocaleString('en-IN', {
+                                                                day: 'numeric',
+                                                                month: 'short',
+                                                                hour: '2-digit',
+                                                                minute: '2-digit'
+                                                            })}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </button>
+                                        ))
+                                    )}
                                 </div>
                                 <button
-                                    onClick={() => dispatch(markAllAsRead())}
-                                    className="w-full py-3 text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] hover:bg-slate-50 hover:text-black transition-all"
+                                    onClick={() => dispatch(markAllNotificationsRead())}
+                                    className="w-full py-3 text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] hover:bg-slate-50 hover:text-black transition-all border-t border-slate-50"
                                 >
-                                    Clear All Notifications
+                                    Mark All as Read
                                 </button>
                             </motion.div>
                         )}
