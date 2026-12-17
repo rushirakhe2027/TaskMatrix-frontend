@@ -161,10 +161,15 @@ const Projects = () => {
                         >
                             <div className={`flex flex-col flex-1 min-w-0 ${viewMode === 'list' ? 'md:flex-row md:items-center gap-4' : ''}`}>
                                 <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2 mb-2">
+                                    <div className="flex items-center gap-2 mb-2 flex-wrap">
                                         <span className="px-2 py-0.5 rounded-lg bg-slate-50 text-slate-400 border border-slate-100 text-[8px] font-black uppercase tracking-widest italic">
                                             {project.category || 'General'}
                                         </span>
+                                        {project.source === 'student_intake' && (
+                                            <span className="px-2 py-0.5 rounded-lg bg-slate-900 text-white text-[8px] font-black uppercase tracking-widest">
+                                                {project.referenceCode || 'Intake'} • {project.studentGroup?.length || 1} Student{project.studentGroup?.length > 1 ? 's' : ''}
+                                            </span>
+                                        )}
                                         <div className={`w-1.5 h-1.5 rounded-full ${project.status === 'active' ? 'bg-emerald-400' : 'bg-slate-200'} animate-pulse shadow-sm`} />
                                     </div>
                                     <Link to={`/projects/${project._id}`} className="block">
@@ -230,7 +235,11 @@ const Projects = () => {
                                     </div>
                                     <div className="text-right">
                                         <p className="text-[11px] font-black text-slate-900 italic leading-none">{formatCurrency(project.price)}</p>
-                                        <p className="text-[7px] font-black text-slate-400 uppercase tracking-tighter mt-1 italic">Financial Node</p>
+                                        <p className={`text-[7px] font-black uppercase tracking-tighter mt-1 italic ${(project.price || 0) - (project.paidAmount || 0) > 0 ? 'text-rose-500' : 'text-emerald-600'}`}>
+                                            {(project.price || 0) - (project.paidAmount || 0) > 0
+                                                ? `Due ${formatCurrency((project.price || 0) - (project.paidAmount || 0))}`
+                                                : 'Settled'}
+                                        </p>
                                     </div>
                                 </div>
                             )}

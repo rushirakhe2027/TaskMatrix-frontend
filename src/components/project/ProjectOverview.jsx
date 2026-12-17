@@ -16,7 +16,14 @@ import {
     Send,
     X,
     FileText,
-    Image as ImageIcon
+    Image as ImageIcon,
+    Users,
+    Phone,
+    GraduationCap,
+    Target,
+    Code2,
+    CreditCard,
+    UserCheck
 } from 'lucide-react';
 import { updateProject, fetchProjectById } from '../../redux/slices/projectSlice';
 import { fetchProjectMessages, sendMessageAsync, addMessage } from '../../redux/slices/messageSlice';
@@ -138,7 +145,15 @@ const ProjectOverview = ({ project, onEdit }) => {
                 <div className="bg-white rounded-[2.5rem] p-6 md:p-8 shadow-sm border border-slate-100">
                     {/* Header Info */}
                     <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-10">
-                        <div>
+                        <div className="space-y-2">
+                            {project?.source === 'student_intake' && (
+                                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 text-white text-[9px] font-black uppercase tracking-widest">
+                                    <span>Student Intake</span>
+                                    {project?.referenceCode && (
+                                        <span className="text-white/60">• {project.referenceCode}</span>
+                                    )}
+                                </div>
+                            )}
                             <h2 className="text-4xl font-black text-slate-900 leading-tight tracking-tight">{project?.name}</h2>
                         </div>
 
@@ -172,7 +187,9 @@ const ProjectOverview = ({ project, onEdit }) => {
                                     />
                                 </div>
                                 <div>
-                                    <p className="text-sm font-black text-slate-900">{project?.owner?.name || 'Admin'}</p>
+                                    <p className="text-sm font-black text-slate-900">
+                                        {project?.owner?.name || project?.assignedDevelopers?.[0]?.name || 'Admin'}
+                                    </p>
                                     <p className="text-xs text-slate-400 font-bold">Project Admin</p>
                                 </div>
                             </div>
@@ -197,29 +214,149 @@ const ProjectOverview = ({ project, onEdit }) => {
                         </div>
                         <div>
                             <p className="text-[10px] text-slate-400 uppercase tracking-[0.2em] font-black mb-3">Financials</p>
-                            <div className="flex items-center gap-2 h-12">
+                            <div className="flex flex-wrap items-center gap-3">
                                 <div className="flex flex-col">
                                     <p className="text-sm font-black text-slate-900">{formatCurrency(project?.price)}</p>
-                                    <p className="text-xs text-slate-400 font-bold">Total Budget</p>
+                                    <p className="text-xs text-slate-400 font-bold">Total</p>
                                 </div>
-                                <div className="w-px h-8 bg-slate-100 mx-2"></div>
+                                <div className="w-px h-8 bg-slate-100"></div>
                                 <div className="flex flex-col">
                                     <p className="text-sm font-black text-emerald-600">{formatCurrency(project?.paidAmount)}</p>
                                     <p className="text-xs text-emerald-600/60 font-bold">Paid</p>
                                 </div>
+                                <div className="w-px h-8 bg-slate-100"></div>
+                                <div className="flex flex-col">
+                                    <p className={`text-sm font-black ${(project?.price || 0) - (project?.paidAmount || 0) > 0 ? 'text-rose-500' : 'text-emerald-600'}`}>
+                                        {formatCurrency(Math.max(0, (project?.price || 0) - (project?.paidAmount || 0)))}
+                                    </p>
+                                    <p className="text-xs text-slate-400 font-bold">Remaining</p>
+                                </div>
                             </div>
+                            {project?.paymentDetails?.mode && (
+                                <p className="text-[10px] font-bold text-slate-400 mt-2 flex items-center gap-1.5">
+                                    <CreditCard size={12} />
+                                    {project.paymentDetails.mode}
+                                    {project.paymentDetails.transactionId ? ` • Ref: ${project.paymentDetails.transactionId}` : ''}
+                                </p>
+                            )}
                         </div>
                     </div>
 
-                    {/* Description */}
-                    <div className="pt-10 space-y-4 border-b border-slate-50 pb-10">
-                        <h3 className="text-lg font-black text-slate-900 flex items-center gap-2 tracking-tight">
-                            Description
-                        </h3>
-                        <div className="prose prose-slate max-w-none text-slate-600 text-sm leading-relaxed font-medium">
-                            <p>{project?.description || "No description provided for this project."}</p>
+                    {/* Description & Expected Outcome */}
+                    <div className="pt-10 space-y-6 border-b border-slate-50 pb-10">
+                        <div className="space-y-3">
+                            <h3 className="text-lg font-black text-slate-900 flex items-center gap-2 tracking-tight">
+                                Description / Abstract
+                            </h3>
+                            <div className="prose prose-slate max-w-none text-slate-600 text-sm leading-relaxed font-medium whitespace-pre-line">
+                                <p>{project?.description || "No description provided for this project."}</p>
+                            </div>
                         </div>
+
+                        {project?.expectedOutcome && (
+                            <div className="p-6 rounded-3xl bg-slate-50 border border-slate-100 space-y-2">
+                                <h4 className="text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2">
+                                    <Target size={14} className="text-slate-600" />
+                                    Expected Outcome
+                                </h4>
+                                <p className="text-slate-600 text-sm leading-relaxed font-medium whitespace-pre-line">
+                                    {project.expectedOutcome}
+                                </p>
+                            </div>
+                        )}
                     </div>
+
+                    {/* Student Group & Intake Details */}
+                    {(project?.assignedDevelopers?.length > 0 ||
+                        project?.studentGroup?.length > 0 ||
+                        project?.academicDetails?.collegeName ||
+                        project?.techStack) && (
+                        <div className="pt-10 space-y-6 border-b border-slate-50 pb-10">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2 tracking-tight">
+                                    <Users size={20} className="text-slate-400" />
+                                    Student Group & Intake Info
+                                </h3>
+                                {project?.techStack && (
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 text-slate-700 text-[10px] font-black uppercase tracking-wider">
+                                        <Code2 size={12} />
+                                        {project.techStack}
+                                    </span>
+                                )}
+                            </div>
+
+                            {project?.assignedDevelopers?.length > 0 && (
+                                <div className="space-y-2">
+                                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                                        Assigned Developers
+                                    </p>
+                                    <div className="flex flex-wrap gap-2">
+                                        {project.assignedDevelopers.map((dev, idx) => (
+                                            <span
+                                                key={dev.name || idx}
+                                                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider ${
+                                                    dev.isPrimary || idx === 0
+                                                        ? 'bg-[#121212] text-white'
+                                                        : 'bg-slate-100 text-slate-800'
+                                                }`}
+                                            >
+                                                <UserCheck size={12} />
+                                                {dev.name}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {(project?.academicDetails?.collegeName ||
+                                project?.academicDetails?.branch ||
+                                project?.academicDetails?.academicYear) && (
+                                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-100 flex flex-wrap items-center gap-4 text-xs font-bold text-slate-700">
+                                    <GraduationCap size={18} className="text-slate-400 shrink-0" />
+                                    {[
+                                        project.academicDetails.collegeName,
+                                        project.academicDetails.branch,
+                                        project.academicDetails.academicYear,
+                                    ]
+                                        .filter(Boolean)
+                                        .map((item, i) => (
+                                            <span key={i} className="px-3 py-1 rounded-lg bg-white border border-slate-200/70">
+                                                {item}
+                                            </span>
+                                        ))}
+                                </div>
+                            )}
+
+                            {project?.studentGroup?.length > 0 && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    {project.studentGroup.map((student, idx) => (
+                                        <div
+                                            key={student._id || idx}
+                                            className="p-4 rounded-2xl bg-slate-50/70 border border-slate-100 space-y-1.5"
+                                        >
+                                            <p className="text-xs font-black text-slate-900 uppercase">
+                                                {idx + 1}. {student.name}
+                                            </p>
+                                            <a
+                                                href={`mailto:${student.email}`}
+                                                className="text-xs font-semibold text-slate-500 hover:text-black flex items-center gap-2"
+                                            >
+                                                <Mail size={12} />
+                                                {student.email}
+                                            </a>
+                                            <a
+                                                href={`tel:${student.phone}`}
+                                                className="text-xs font-semibold text-slate-500 hover:text-black flex items-center gap-2"
+                                            >
+                                                <Phone size={12} />
+                                                {student.phone}
+                                            </a>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {/* Milestones / Checklist */}
                     <div className="pt-10 space-y-6">

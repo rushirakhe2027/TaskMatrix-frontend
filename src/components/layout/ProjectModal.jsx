@@ -11,17 +11,25 @@ const ProjectModal = ({ isOpen, onClose, projectToEdit }) => {
     const [paidAmount, setPaidAmount] = useState('');
     const [category, setCategory] = useState('Design');
     const [deadline, setDeadline] = useState('');
+    const [expectedOutcome, setExpectedOutcome] = useState('');
+    const [techStack, setTechStack] = useState('');
+    const [paymentMode, setPaymentMode] = useState('Pending');
+    const [transactionId, setTransactionId] = useState('');
     const [loading, setLoading] = useState(false);
     const dispatch = useDispatch();
 
     useEffect(() => {
         if (projectToEdit) {
-            setName(projectToEdit.name);
-            setDescription(projectToEdit.description);
-            setPrice(projectToEdit.price);
-            setPaidAmount(projectToEdit.paidAmount);
-            setCategory(projectToEdit.category);
+            setName(projectToEdit.name || '');
+            setDescription(projectToEdit.description || '');
+            setPrice(projectToEdit.price ?? '');
+            setPaidAmount(projectToEdit.paidAmount ?? '');
+            setCategory(projectToEdit.category || 'Design');
             setDeadline(projectToEdit.deadline ? projectToEdit.deadline.split('T')[0] : '');
+            setExpectedOutcome(projectToEdit.expectedOutcome || '');
+            setTechStack(projectToEdit.techStack || '');
+            setPaymentMode(projectToEdit.paymentDetails?.mode || 'Pending');
+            setTransactionId(projectToEdit.paymentDetails?.transactionId || '');
         } else {
             // Reset for creation mode
             setName('');
@@ -30,6 +38,10 @@ const ProjectModal = ({ isOpen, onClose, projectToEdit }) => {
             setPaidAmount('');
             setCategory('Design');
             setDeadline('');
+            setExpectedOutcome('');
+            setTechStack('');
+            setPaymentMode('Pending');
+            setTransactionId('');
         }
     }, [projectToEdit, isOpen]);
 
@@ -42,8 +54,14 @@ const ProjectModal = ({ isOpen, onClose, projectToEdit }) => {
             const projectData = {
                 name,
                 description,
+                expectedOutcome,
+                techStack,
                 price: Number(price),
                 paidAmount: Number(paidAmount),
+                paymentDetails: {
+                    mode: paymentMode,
+                    transactionId,
+                },
                 category,
                 deadline
             };
@@ -177,6 +195,13 @@ const ProjectModal = ({ isOpen, onClose, projectToEdit }) => {
                                         value={category}
                                         onChange={(e) => setCategory(e.target.value)}
                                     >
+                                        <option>Web Development</option>
+                                        <option>AI / ML</option>
+                                        <option>Mobile App</option>
+                                        <option>IoT / Hardware</option>
+                                        <option>Blockchain</option>
+                                        <option>Cybersecurity</option>
+                                        <option>Data Science</option>
                                         <option>Design</option>
                                         <option>Development</option>
                                         <option>Marketing</option>
@@ -196,6 +221,54 @@ const ProjectModal = ({ isOpen, onClose, projectToEdit }) => {
                                         onChange={(e) => setDeadline(e.target.value)}
                                     />
                                 </div>
+                            </div>
+                        </div>
+
+                        {/* Expected Outcome & Payment Metadata */}
+                        <div className="space-y-2">
+                            <label className="block text-sm font-bold text-slate-700 ml-1">Expected Outcome</label>
+                            <textarea
+                                placeholder="Expected final deliverables or outcome..."
+                                className="w-full p-4 rounded-2xl border border-slate-100 bg-slate-50 text-slate-900 focus:ring-2 focus:ring-[#1e1e1e] focus:bg-white outline-none transition-all placeholder:text-slate-400 min-h-[80px] font-medium resize-none"
+                                value={expectedOutcome}
+                                onChange={(e) => setExpectedOutcome(e.target.value)}
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div className="space-y-2">
+                                <label className="block text-sm font-bold text-slate-700 ml-1">Tech Stack</label>
+                                <input
+                                    type="text"
+                                    placeholder="React, Node, Python..."
+                                    className="w-full px-4 py-3 rounded-2xl border border-slate-100 bg-slate-50 text-slate-900 focus:ring-1 focus:ring-[#1e1e1e] outline-none font-medium"
+                                    value={techStack}
+                                    onChange={(e) => setTechStack(e.target.value)}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <label className="block text-sm font-bold text-slate-700 ml-1">Payment Mode</label>
+                                <select
+                                    className="w-full px-4 py-3 rounded-2xl border border-slate-100 bg-white text-slate-900 focus:ring-1 focus:ring-[#1e1e1e] outline-none font-medium"
+                                    value={paymentMode}
+                                    onChange={(e) => setPaymentMode(e.target.value)}
+                                >
+                                    <option>UPI</option>
+                                    <option>Cash</option>
+                                    <option>Bank Transfer</option>
+                                    <option>Pending</option>
+                                    <option>Other</option>
+                                </select>
+                            </div>
+                            <div className="space-y-2">
+                                <label className="block text-sm font-bold text-slate-700 ml-1">Transaction Ref ID</label>
+                                <input
+                                    type="text"
+                                    placeholder="UTR / Ref No."
+                                    className="w-full px-4 py-3 rounded-2xl border border-slate-100 bg-slate-50 text-slate-900 focus:ring-1 focus:ring-[#1e1e1e] outline-none font-medium"
+                                    value={transactionId}
+                                    onChange={(e) => setTransactionId(e.target.value)}
+                                />
                             </div>
                         </div>
                     </form>

@@ -203,9 +203,16 @@ const Dashboard = () => {
                             >
                                 <div className="flex justify-between items-start mb-5">
                                     <div className="flex flex-col gap-1">
-                                        <span className={`bg-slate-50 text-slate-600 text-[8px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg border border-slate-100 inline-block w-fit`}>
-                                            {project.category}
-                                        </span>
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                            <span className={`bg-slate-50 text-slate-600 text-[8px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg border border-slate-100 inline-block w-fit`}>
+                                                {project.category}
+                                            </span>
+                                            {project.source === 'student_intake' && (
+                                                <span className="bg-[#121212] text-white text-[8px] font-black uppercase tracking-widest px-2 py-1 rounded-lg inline-block w-fit">
+                                                    {project.studentGroup?.length || 1} Student{project.studentGroup?.length > 1 ? 's' : ''}
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="flex items-center gap-1.5 opacity-60">
                                         <div className={`w-1.5 h-1.5 rounded-full ${style.dot} animate-pulse shadow-sm`} />
@@ -256,7 +263,11 @@ const Dashboard = () => {
 
                                     <div className="flex flex-col items-end">
                                         <p className="text-[10px] font-black text-slate-900 italic">{formatCurrency(project.price)}</p>
-                                        <p className="text-[7px] font-black text-slate-300 uppercase tracking-tighter mt-0.5">Project Value</p>
+                                        <p className={`text-[7px] font-black uppercase tracking-tighter mt-0.5 ${(project.price || 0) - (project.paidAmount || 0) > 0 ? 'text-rose-500' : 'text-emerald-600'}`}>
+                                            {(project.price || 0) - (project.paidAmount || 0) > 0
+                                                ? `Due: ${formatCurrency((project.price || 0) - (project.paidAmount || 0))}`
+                                                : 'Settled'}
+                                        </p>
                                     </div>
                                 </div>
                             </Link>

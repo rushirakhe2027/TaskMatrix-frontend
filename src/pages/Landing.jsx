@@ -38,7 +38,9 @@ const Landing = () => {
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (user) navigate('/');
+        if (user) {
+            navigate(user.role === 'student' ? '/student-intake' : '/');
+        }
     }, [user, navigate]);
 
     const handleAvatarChange = (e) => {
@@ -81,18 +83,18 @@ const Landing = () => {
                 <div className="hidden md:flex items-center gap-10">
                     {/* No links */}
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3">
                     <button
-                        onClick={() => toggleAuth('login')}
-                        className="px-6 py-2 rounded-lg border border-slate-200 text-[10px] font-black uppercase tracking-widest hover:bg-slate-50 transition-all"
+                        onClick={() => navigate('/student-intake')}
+                        className="px-5 py-2 rounded-lg border border-slate-200 text-[10px] font-black uppercase tracking-widest hover:bg-slate-50 transition-all"
                     >
-                        Log In
+                        Student Form
                     </button>
                     <button
-                        onClick={() => toggleAuth('signup')}
+                        onClick={() => toggleAuth('login')}
                         className="px-6 py-2 bg-black text-white rounded-lg text-[10px] font-black uppercase tracking-widest hover:scale-105 active:scale-95 transition-all shadow-xl"
                     >
-                        Get Started
+                        Team Login
                     </button>
                 </div>
             </nav>
@@ -131,10 +133,17 @@ const Landing = () => {
                                     transition={{ delay: 0.4 }}
                                 >
                                     <button
-                                        onClick={() => toggleAuth('signup')}
+                                        onClick={() => navigate('/student-intake')}
                                         className="px-8 py-5 bg-black text-white rounded-xl text-xs font-black uppercase tracking-widest flex items-center gap-3 hover:scale-105 transition-all shadow-2xl"
                                     >
-                                        Start for Free
+                                        Student Project Intake
+                                        <ArrowRight size={15} />
+                                    </button>
+                                    <button
+                                        onClick={() => toggleAuth('login')}
+                                        className="px-8 py-5 bg-white text-black border-2 border-black rounded-xl text-xs font-black uppercase tracking-widest flex items-center gap-3 hover:bg-slate-50 transition-all"
+                                    >
+                                        Developer Login
                                     </button>
                                 </motion.div>
 
