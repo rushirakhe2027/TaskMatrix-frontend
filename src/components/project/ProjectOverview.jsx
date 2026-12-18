@@ -311,13 +311,17 @@ const ProjectOverview = ({ project, onEdit }) => {
 
                             {(project?.academicDetails?.collegeName ||
                                 project?.academicDetails?.branch ||
-                                project?.academicDetails?.academicYear) && (
-                                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-100 flex flex-wrap items-center gap-4 text-xs font-bold text-slate-700">
+                                project?.academicDetails?.academicYear ||
+                                project?.academicDetails?.hodName ||
+                                project?.academicDetails?.guideName) && (
+                                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-100 flex flex-wrap items-center gap-3 text-xs font-bold text-slate-700">
                                     <GraduationCap size={18} className="text-slate-400 shrink-0" />
                                     {[
                                         project.academicDetails.collegeName,
                                         project.academicDetails.branch,
                                         project.academicDetails.academicYear,
+                                        project.academicDetails.hodName ? `HOD: ${project.academicDetails.hodName}` : '',
+                                        project.academicDetails.guideName ? `Guide: ${project.academicDetails.guideName}` : '',
                                     ]
                                         .filter(Boolean)
                                         .map((item, i) => (
@@ -338,6 +342,11 @@ const ProjectOverview = ({ project, onEdit }) => {
                                             <p className="text-xs font-black text-slate-900 uppercase">
                                                 {idx + 1}. {student.name}
                                             </p>
+                                            {(student.prn || student.rollNo) && (
+                                                <p className="text-[11px] font-bold text-slate-600">
+                                                    PRN: {student.prn || '-'} &bull; Roll No: {student.rollNo || '-'}
+                                                </p>
+                                            )}
                                             <a
                                                 href={`mailto:${student.email}`}
                                                 className="text-xs font-semibold text-slate-500 hover:text-black flex items-center gap-2"
