@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { DragDropContext } from '@hello-pangea/dnd';
 import { io } from '../../utils/socketMock'; // Use Mock Socket for Vercel
@@ -9,8 +9,10 @@ import {
     Search,
     Plus,
     X,
-    Settings
+    Settings,
+    Trash2
 } from 'lucide-react';
+// eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
 
 // Redux Actions
@@ -18,8 +20,11 @@ import {
     fetchProjectById,
     fetchProjectBoards,
     updateProject,
+    deleteProject,
     updateProjectTaskCounts
 } from '../../redux/slices/projectSlice';
+import { fetchMe } from '../../redux/slices/authSlice';
+import { fetchNotifications } from '../../redux/slices/notificationSlice';
 import {
     fetchBoardTasks,
     taskUpdated,
@@ -33,6 +38,7 @@ import { fetchAllUsers } from '../../redux/slices/userSlice';
 // Components
 import ProjectDetails from '../layout/ProjectDetails';
 import ProjectModal from '../layout/ProjectModal';
+import DeleteProjectModal from '../layout/DeleteProjectModal';
 import ProjectOverview from '../project/ProjectOverview';
 import Column from './Column';
 
@@ -40,6 +46,7 @@ const socket = io();
 
 const Board = () => {
     const { projectId } = useParams();
+    const navigate = useNavigate();
     const dispatch = useDispatch();
     const { tasks } = useSelector((state) => state.tasks);
     const { projects, boards, currentProject } = useSelector((state) => state.projects);
@@ -53,6 +60,8 @@ const Board = () => {
 
     const [activeTab, setActiveTab] = useState('home');
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+    const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [isMemberMenuOpen, setIsMemberMenuOpen] = useState(false);
     const menuRef = React.useRef(null);
     const [searchTerm, setSearchTerm] = useState('');
@@ -266,6 +275,27 @@ const Board = () => {
                 projectToEdit={project}
             />
 
+            <DeleteProjectModal
+                project={isDeleteModalOpen ? project : null}
+                isDeleting={isDeleting}
+                onCancel={() => setIsDeleteModalOpen(false)}
+                onConfirm={async () => {
+                    if (!project?._id) return;
+                    setIsDeleting(true);
+                    try {
+                        await dispatch(deleteProject(project._id)).unwrap();
+                        dispatch(fetchMe());
+                        dispatch(fetchNotifications());
+                        setIsDeleteModalOpen(false);
+                        navigate('/');
+                    } catch (err) {
+                        console.error('Failed to delete project:', err);
+                    } finally {
+                        setIsDeleting(false);
+                    }
+                }}
+            />
+
             {/* Consolidated Smart Control Bar */}
             <div className="flex items-center justify-between gap-1 bg-white/90 backdrop-blur-xl p-2 rounded-[2rem] border border-white/50 shadow-lg mb-6 relative z-50 sticky top-0 mx-2 overflow-visible">
                 <div className="flex items-center gap-1">
@@ -369,6 +399,14 @@ const Board = () => {
                             title="Edit Project"
                         >
                             <Settings size={14} />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setIsDeleteModalOpen(true)}
+                            className="w-10 h-10 bg-rose-50 text-rose-600 border border-rose-100 rounded-xl shadow-sm flex items-center justify-center hover:bg-rose-600 hover:text-white active:scale-95 transition-all"
+                            title="Delete Project"
+                        >
+                            <Trash2 size={14} />
                         </button>
                     </div>
                 </div>

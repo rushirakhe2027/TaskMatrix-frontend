@@ -10,22 +10,40 @@ import {
     Users,
     Activity,
     CheckCircle2,
-    Calendar
+    Trash2
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ProjectModal from '../components/layout/ProjectModal';
-import { fetchProjects } from '../redux/slices/projectSlice';
+import DeleteProjectModal from '../components/layout/DeleteProjectModal';
+import { fetchProjects, deleteProject } from '../redux/slices/projectSlice';
 import { fetchMe } from '../redux/slices/authSlice';
 import { fetchMyTasks } from '../redux/slices/taskSlice';
+import { fetchNotifications } from '../redux/slices/notificationSlice';
 
 const Dashboard = () => {
     const dispatch = useDispatch();
     const { user } = useSelector((state) => state.auth);
     const { projects, loading: projectsLoading } = useSelector((state) => state.projects);
-    const { tasks, loading: tasksLoading } = useSelector((state) => state.tasks);
 
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [projectToDelete, setProjectToDelete] = useState(null);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+
+    const handleConfirmDelete = async () => {
+        if (!projectToDelete) return;
+        setIsDeleting(true);
+        try {
+            await dispatch(deleteProject(projectToDelete._id)).unwrap();
+            dispatch(fetchMe());
+            dispatch(fetchNotifications());
+            setProjectToDelete(null);
+        } catch (err) {
+            console.error('Failed to delete project:', err);
+        } finally {
+            setIsDeleting(false);
+        }
+    };
 
     useEffect(() => {
         dispatch(fetchProjects());
@@ -69,6 +87,12 @@ const Dashboard = () => {
     return (
         <div className="grid grid-cols-12 gap-5 animate-in fade-in slide-in-from-bottom-6 duration-1000 pb-20">
             <ProjectModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+            <DeleteProjectModal
+                project={projectToDelete}
+                isDeleting={isDeleting}
+                onCancel={() => setProjectToDelete(null)}
+                onConfirm={handleConfirmDelete}
+            />
 
             {/* Left Column: Stats */}
             <div className="col-span-12 lg:col-span-4 flex flex-col gap-5">
@@ -193,7 +217,6 @@ const Dashboard = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {filteredProjects.map((project, index) => {
                         const style = colors[index % colors.length];
-                        const deadlineDate = project.deadline ? new Date(project.deadline) : null;
 
                         return (
                             <Link
@@ -201,7 +224,7 @@ const Dashboard = () => {
                                 to={`/projects/${project._id}`}
                                 className={`bg-white border border-slate-50 rounded-2xl p-6 group hover:shadow-xl transition-all duration-500 block relative hover:-translate-y-1`}
                             >
-                                <div className="flex justify-between items-start mb-5">
+                                <div className="flex justify-between items-start mb-5 gap-2">
                                     <div className="flex flex-col gap-1">
                                         <div className="flex items-center gap-1.5 flex-wrap">
                                             <span className={`bg-slate-50 text-slate-600 text-[8px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg border border-slate-100 inline-block w-fit`}>
@@ -214,9 +237,24 @@ const Dashboard = () => {
                                             )}
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-1.5 opacity-60">
-                                        <div className={`w-1.5 h-1.5 rounded-full ${style.dot} animate-pulse shadow-sm`} />
-                                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Active</span>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <div className="flex items-center gap-1.5 opacity-60">
+                                            <div className={`w-1.5 h-1.5 rounded-full ${style.dot} animate-pulse shadow-sm`} />
+                                            <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Active</span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            title="Delete Project"
+                                            aria-label={`Delete ${project.name}`}
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                                setProjectToDelete(project);
+                                            }}
+                                            className="w-7 h-7 rounded-lg bg-rose-50 text-rose-500 hover:bg-rose-600 hover:text-white border border-rose-100 flex items-center justify-center transition-all"
+                                        >
+                                            <Trash2 size={13} />
+                                        </button>
                                     </div>
                                 </div>
 

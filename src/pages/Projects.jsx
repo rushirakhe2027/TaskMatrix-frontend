@@ -2,9 +2,10 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
     fetchProjects,
-    deleteProject,
-    updateProject
+    deleteProject
 } from '../redux/slices/projectSlice';
+import { fetchMe } from '../redux/slices/authSlice';
+import { fetchNotifications } from '../redux/slices/notificationSlice';
 import {
     Plus,
     Search,
@@ -20,6 +21,8 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import ProjectModal from '../components/layout/ProjectModal';
+import DeleteProjectModal from '../components/layout/DeleteProjectModal';
+// eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
 
 const Projects = () => {
@@ -27,6 +30,8 @@ const Projects = () => {
     const { projects, loading } = useSelector((state) => state.projects);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [projectToEdit, setProjectToEdit] = useState(null);
+    const [projectToDelete, setProjectToDelete] = useState(null);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [viewMode, setViewMode] = useState('grid');
     const [activeActionMenu, setActiveActionMenu] = useState(null);
@@ -49,10 +54,23 @@ const Projects = () => {
         setActiveActionMenu(null);
     };
 
-    const handleDelete = (id) => {
-        if (window.confirm('Archive this workspace identity?')) {
-            dispatch(deleteProject(id));
-            setActiveActionMenu(null);
+    const handleDelete = (project) => {
+        setProjectToDelete(project);
+        setActiveActionMenu(null);
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!projectToDelete) return;
+        setIsDeleting(true);
+        try {
+            await dispatch(deleteProject(projectToDelete._id)).unwrap();
+            dispatch(fetchMe());
+            dispatch(fetchNotifications());
+            setProjectToDelete(null);
+        } catch (err) {
+            console.error('Failed to delete project:', err);
+        } finally {
+            setIsDeleting(false);
         }
     };
 
@@ -79,6 +97,12 @@ const Projects = () => {
                     setProjectToEdit(null);
                 }}
                 projectToEdit={projectToEdit}
+            />
+            <DeleteProjectModal
+                project={projectToDelete}
+                isDeleting={isDeleting}
+                onCancel={() => setProjectToDelete(null)}
+                onConfirm={handleConfirmDelete}
             />
 
             {/* Header Controls */}
@@ -151,7 +175,7 @@ const Projects = () => {
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest italic">No System Entities Found</p>
                     </div>
                 ) : (
-                    filteredProjects.map((project, idx) => (
+                    filteredProjects.map((project) => (
                         <div
                             key={project._id}
                             className={`
@@ -270,8 +294,8 @@ const Projects = () => {
                                         <button onClick={() => handleEdit(project)} className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-slate-50 text-[9px] font-black uppercase text-slate-600 italic">
                                             <Edit3 size={12} /> Recode
                                         </button>
-                                        <button onClick={() => handleDelete(project._id)} className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-rose-50 text-[9px] font-black uppercase text-rose-500 italic">
-                                            <Trash2 size={12} /> Purge
+                                        <button onClick={() => handleDelete(project)} className="w-full flex items-center gap-2 p-2 rounded-lg hover:bg-rose-50 text-[9px] font-black uppercase text-rose-500 italic">
+                                            <Trash2 size={12} /> Delete
                                         </button>
                                     </motion.div>
                                 )}
