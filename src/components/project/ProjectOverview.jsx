@@ -29,6 +29,7 @@ import { updateProject, fetchProjectById } from '../../redux/slices/projectSlice
 import { fetchProjectMessages, sendMessageAsync, addMessage } from '../../redux/slices/messageSlice';
 import { io } from '../../utils/socketMock'; // Use Mock Socket for Vercel
 import API from '../../api/axios';
+import StudentPortalSyncCard from './StudentPortalSyncCard';
 
 const socket = io();
 
@@ -452,6 +453,9 @@ const ProjectOverview = ({ project, onEdit }) => {
                         </div>
                     </div>
                 </div>
+
+                {/* Student Portal Sync Controls */}
+                <StudentPortalSyncCard project={project} />
 
                 {/* Attachments Section */}
                 <div className="bg-white rounded-[2.5rem] p-8 shadow-sm border border-slate-100">
