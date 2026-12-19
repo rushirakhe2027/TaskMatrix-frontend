@@ -16,7 +16,7 @@ import {
     Save,
 } from 'lucide-react';
 import API from '../../api/axios';
-import { fetchProjectById } from '../../redux/slices/projectSlice';
+import { fetchProjectById, setCurrentProject } from '../../redux/slices/projectSlice';
 
 const STAGE_OPTIONS = [
     { id: 'registered', label: 'Registered' },
@@ -60,6 +60,7 @@ const StudentPortalSyncCard = ({ project }) => {
     const [postingUpdate, setPostingUpdate] = useState(false);
 
     const [requestDrafts, setRequestDrafts] = useState({});
+    const [requestFeedback, setRequestFeedback] = useState({});
     const [savingRequestId, setSavingRequestId] = useState('');
     const [feedbackBanner, setFeedbackBanner] = useState({ type: '', text: '' });
 
@@ -139,17 +140,45 @@ const StudentPortalSyncCard = ({ project }) => {
 
     const handleSaveRequestReply = async (reqItem) => {
         const draft = getDraft(reqItem);
-        setSavingRequestId(reqItem._id);
+        const reqId = reqItem._id || reqItem.id;
+        setSavingRequestId(reqId);
+        setRequestFeedback((prev) => ({ ...prev, [reqId]: null }));
         try {
-            await API.patch(`/projects/${project._id}/student-requests/${reqItem._id}`, {
+            const res = await API.patch(`/projects/${project._id}/student-requests/${reqId}`, {
                 status: draft.status,
                 developerReply: draft.developerReply,
                 notifyByEmail: draft.notifyByEmail,
             });
-            await dispatch(fetchProjectById(project._id));
-            showFeedback('success', `Updated request "${reqItem.subject}".`);
+            const updatedProject = res.data?.data?.project;
+            if (updatedProject) {
+                dispatch(setCurrentProject(updatedProject));
+            } else {
+                await dispatch(fetchProjectById(project._id));
+            }
+            setRequestDrafts((prev) => {
+                const next = { ...prev };
+                delete next[reqId];
+                return next;
+            });
+            const emailSent = res.data?.data?.emailNotification?.sentTo?.length > 0;
+            const successMsg = emailSent
+                ? `Reply saved & emailed to student (${reqItem.subject}).`
+                : `Reply saved to Student Portal (${reqItem.subject}).`;
+            setRequestFeedback((prev) => ({
+                ...prev,
+                [reqId]: { type: 'success', text: successMsg },
+            }));
+            showFeedback('success', successMsg);
         } catch (err) {
-            showFeedback('error', err.response?.data?.message || 'Failed to update request.');
+            const errMsg =
+                err.response?.data?.message ||
+                err.message ||
+                'Failed to save reply. Please try again.';
+            setRequestFeedback((prev) => ({
+                ...prev,
+                [reqId]: { type: 'error', text: errMsg },
+            }));
+            showFeedback('error', errMsg);
         } finally {
             setSavingRequestId('');
         }
@@ -520,13 +549,24 @@ const StudentPortalSyncCard = ({ project }) => {
                                         </label>
                                         <button
                                             type="button"
-                                            disabled={savingRequestId === reqItem._id}
+                                            disabled={savingRequestId === (reqItem._id || reqItem.id)}
                                             onClick={() => handleSaveRequestReply(reqItem)}
                                             className="px-4 py-2 rounded-xl bg-[#121212] text-white text-[10px] font-black uppercase tracking-widest hover:opacity-90 disabled:opacity-60"
                                         >
-                                            {savingRequestId === reqItem._id ? 'Saving...' : 'Save Reply'}
+                                            {savingRequestId === (reqItem._id || reqItem.id) ? 'Saving...' : 'Save Reply'}
                                         </button>
                                     </div>
+                                    {requestFeedback[reqItem._id || reqItem.id]?.text && (
+                                        <div
+                                            className={`px-3.5 py-2 rounded-xl text-[11px] font-bold border ${
+                                                requestFeedback[reqItem._id || reqItem.id]?.type === 'error'
+                                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            }`}
+                                        >
+                                            {requestFeedback[reqItem._id || reqItem.id]?.text}
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })}
