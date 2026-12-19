@@ -36,6 +36,7 @@ const REQUEST_CATEGORY_META = {
 
 const REQUEST_STATUS_OPTIONS = [
     { value: 'pending', label: 'Pending Review' },
+    { value: 'reviewed', label: 'Reviewed' },
     { value: 'in_progress', label: 'In Progress' },
     { value: 'completed', label: 'Completed' },
     { value: 'extra_scope', label: 'Extra Scope' },
