@@ -1,8 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import {
     Search,
     Bell,
+    BellRing,
     Settings,
     ChevronDown,
     X,
@@ -20,6 +21,12 @@ import {
     markAllNotificationsRead
 } from '../../redux/slices/notificationSlice';
 import { fetchProjects } from '../../redux/slices/projectSlice';
+import {
+    getNotificationPermission,
+    requestNotificationPermission,
+    playNotificationChime,
+    showNativeNotification
+} from '../../utils/browserNotifications';
 
 const Navbar = () => {
     const { user } = useSelector((state) => state.auth);
@@ -33,27 +40,96 @@ const Navbar = () => {
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [notifPermission, setNotifPermission] = useState(() => getNotificationPermission());
+    const [toastAlert, setToastAlert] = useState(null);
+
+    const seenIdsRef = useRef(new Set());
+    const initializedRef = useRef(false);
+    const toastTimerRef = useRef(null);
 
     const unseenCount = notifications.filter(n => !n.isRead).length;
 
-    useEffect(() => {
-        dispatch(fetchNotifications());
-        const interval = setInterval(() => {
-            dispatch(fetchNotifications());
-        }, 30000);
-        return () => clearInterval(interval);
-    }, [dispatch]);
-
-    const handleNotificationClick = (n) => {
+    const handleNotificationClick = useCallback((n) => {
         if (!n.isRead) {
             dispatch(markNotificationRead(n._id));
         }
         setIsNotificationsOpen(false);
+        setToastAlert(null);
         if (n.relatedResource?.resourceType === 'Project' && n.relatedResource?.resourceId) {
             dispatch(fetchProjects());
             navigate(`/projects/${n.relatedResource.resourceId}`);
         }
+    }, [dispatch, navigate]);
+
+    const handleEnableBrowserAlerts = async () => {
+        const result = await requestNotificationPermission();
+        setNotifPermission(result);
+        if (result === 'granted') {
+            playNotificationChime();
+            showNativeNotification({
+                title: 'TaskMatrix Live Alerts Enabled',
+                body: 'You will now receive instant notifications for new student instructions & project updates.',
+                tag: 'tm-alerts-enabled',
+            });
+        }
     };
+
+    // Poll every 10s (and immediately when tab regains focus)
+    useEffect(() => {
+        dispatch(fetchNotifications());
+        const interval = setInterval(() => {
+            dispatch(fetchNotifications());
+        }, 10000);
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') {
+                dispatch(fetchNotifications());
+            }
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            clearInterval(interval);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
+    }, [dispatch]);
+
+    // Detect brand-new unread notifications and fire WhatsApp-style toast + chime + Chrome notification
+    useEffect(() => {
+        if (!notifications || notifications.length === 0) return;
+
+        if (!initializedRef.current) {
+            notifications.forEach((n) => seenIdsRef.current.add(n._id));
+            initializedRef.current = true;
+            return;
+        }
+
+        const freshUnread = notifications.filter(
+            (n) => !n.isRead && !seenIdsRef.current.has(n._id)
+        );
+        notifications.forEach((n) => seenIdsRef.current.add(n._id));
+
+        if (freshUnread.length === 0) return;
+        const latest = freshUnread[0];
+
+        playNotificationChime();
+        setToastAlert(latest);
+        if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        toastTimerRef.current = setTimeout(() => {
+            setToastAlert(null);
+        }, 7000);
+
+        showNativeNotification({
+            title: latest.title || 'TaskMatrix Project Update',
+            body: latest.message || 'You have a new notification in TaskMatrix.',
+            tag: `tm-${latest._id}`,
+            onClick: () => handleNotificationClick(latest),
+        });
+    }, [notifications, handleNotificationClick]);
+
+    useEffect(() => {
+        return () => {
+            if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+        };
+    }, []);
 
     const getPageTitle = () => {
         const path = location.pathname;
@@ -183,11 +259,29 @@ const Navbar = () => {
                                 exit={{ opacity: 0, y: 10, scale: 0.95 }}
                                 className="absolute top-12 right-0 w-80 bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden z-[100]"
                             >
-                                <div className="p-4 border-b border-slate-50 flex justify-between items-center bg-slate-50/50">
+                                <div className="p-4 border-b border-slate-50 flex justify-between items-center bg-slate-50/50 gap-2">
                                     <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-900 italic">Updates Center</h4>
-                                    {unseenCount > 0 && (
-                                        <span className="bg-rose-500 text-white text-[8px] font-black px-2 py-0.5 rounded-full">{unseenCount} NEW</span>
-                                    )}
+                                    <div className="flex items-center gap-1.5">
+                                        {notifPermission === 'default' && (
+                                            <button
+                                                type="button"
+                                                onClick={handleEnableBrowserAlerts}
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[8px] font-black uppercase tracking-wider transition-colors"
+                                            >
+                                                <BellRing size={9} />
+                                                Enable Alerts
+                                            </button>
+                                        )}
+                                        {notifPermission === 'granted' && (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[8px] font-black uppercase tracking-wider">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                                Live
+                                            </span>
+                                        )}
+                                        {unseenCount > 0 && (
+                                            <span className="bg-rose-500 text-white text-[8px] font-black px-2 py-0.5 rounded-full">{unseenCount} NEW</span>
+                                        )}
+                                    </div>
                                 </div>
                                 <div className="max-h-80 overflow-y-auto custom-scrollbar divide-y divide-slate-50">
                                     {notifications.length === 0 ? (
@@ -261,6 +355,54 @@ const Navbar = () => {
                     </div>
                 </div>
             </div>
+
+            {/* WhatsApp-style In-App Floating Notification Toast */}
+            <AnimatePresence>
+                {toastAlert && (
+                    <motion.div
+                        initial={{ opacity: 0, y: 24, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 18, scale: 0.96 }}
+                        transition={{ duration: 0.22 }}
+                        className="fixed bottom-5 right-5 z-[220] w-[calc(100vw-2.5rem)] max-w-sm bg-white border border-slate-200 shadow-2xl rounded-2xl overflow-hidden"
+                    >
+                        <div className="h-1 bg-gradient-to-r from-[#042454] via-[#0f766e] to-[#10b981]" />
+                        <div className="p-4 flex items-start gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                                <BellRing size={18} />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[9px] font-black uppercase tracking-widest text-emerald-700">
+                                        New Alert • TaskMatrix
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setToastAlert(null)}
+                                        className="text-slate-400 hover:text-slate-700"
+                                        aria-label="Dismiss notification"
+                                    >
+                                        <X size={14} />
+                                    </button>
+                                </div>
+                                <p className="text-xs font-black text-slate-900 mt-0.5 truncate">
+                                    {toastAlert.title || 'Project Update'}
+                                </p>
+                                <p className="text-[11px] font-medium text-slate-600 mt-0.5 line-clamp-2 leading-snug">
+                                    {toastAlert.message}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => handleNotificationClick(toastAlert)}
+                                    className="mt-2.5 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#042454] hover:bg-[#083b7a] text-white text-[10px] font-bold transition-colors"
+                                >
+                                    Open Project &rarr;
+                                </button>
+                            </div>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </header>
     );
 };
