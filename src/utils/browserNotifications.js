@@ -1,10 +1,12 @@
 // WhatsApp-style Notification Helper:
-// - Persistent singleton AudioContext unlocked on first user gesture (so Chrome never blocks sound inside polling intervals)
-// - Native Chrome desktop Notification API support
+// - Persistent singleton AudioContext unlocked on first user gesture
+// - Service Worker registration for reliable Desktop + Android Chrome notifications
+// - Fallback to window.Notification if SW is not active yet
 // - Browser tab title unread badge helper
 
 let sharedAudioCtx = null;
 let audioUnlocked = false;
+let swRegPromise = null;
 const SOUND_PREF_KEY = 'rtech_notif_sound_enabled';
 
 const getAudioContext = () => {
@@ -15,6 +17,19 @@ const getAudioContext = () => {
         sharedAudioCtx = new AudioCtx();
     }
     return sharedAudioCtx;
+};
+
+export const ensureServiceWorker = () => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+        return Promise.resolve(null);
+    }
+    if (!swRegPromise) {
+        swRegPromise = navigator.serviceWorker
+            .register('/sw.js')
+            .then((reg) => navigator.serviceWorker.ready.catch(() => reg))
+            .catch(() => null);
+    }
+    return swRegPromise;
 };
 
 export const isSoundEnabled = () => {
@@ -42,7 +57,6 @@ export const unlockNotificationAudio = () => {
     }
     if (!audioUnlocked) {
         try {
-            // Play a silent 1-sample buffer to satisfy Chrome/iOS autoplay unlock
             const buffer = ctx.createBuffer(1, 1, 22050);
             const src = ctx.createBufferSource();
             src.buffer = buffer;
@@ -55,10 +69,10 @@ export const unlockNotificationAudio = () => {
     }
 };
 
-// Auto-unlock audio on first user interaction anywhere in the app
 if (typeof window !== 'undefined') {
     const onFirstGesture = () => {
         unlockNotificationAudio();
+        ensureServiceWorker();
         window.removeEventListener('pointerdown', onFirstGesture, true);
         window.removeEventListener('keydown', onFirstGesture, true);
     };
@@ -76,6 +90,7 @@ export const getNotificationPermission = () => {
 
 export const requestNotificationPermission = async () => {
     unlockNotificationAudio();
+    await ensureServiceWorker();
     if (!isNotificationSupported()) return 'unsupported';
     try {
         return await Notification.requestPermission();
@@ -84,7 +99,6 @@ export const requestNotificationPermission = async () => {
     }
 };
 
-// Crisp WhatsApp-inspired double-pop notification tone
 export const playNotificationChime = (force = false) => {
     if (!force && !isSoundEnabled()) return;
     const ctx = getAudioContext();
@@ -123,14 +137,32 @@ export const playNotificationChime = (force = false) => {
     }
 };
 
-export const showNativeNotification = ({ title, body, tag, onClick }) => {
-    if (!isNotificationSupported() || Notification.permission !== 'granted') return null;
+export const showNativeNotification = async ({ title, body, tag, url, onClick }) => {
+    if (!isNotificationSupported()) return { shown: false, reason: 'unsupported' };
+    if (Notification.permission !== 'granted') return { shown: false, reason: Notification.permission };
+
+    // 1. Prefer Service Worker showNotification (required on Android Chrome & works reliably on Desktop)
+    try {
+        const reg = await ensureServiceWorker();
+        if (reg && typeof reg.showNotification === 'function') {
+            await reg.showNotification(title, {
+                body,
+                tag: tag || `rtech-${Date.now()}`,
+                renotify: true,
+                silent: false,
+                data: { url: url || '/' },
+            });
+            return { shown: true, via: 'sw' };
+        }
+    } catch {
+        // Fall through to window.Notification
+    }
+
+    // 2. Fallback for desktop browsers when SW is not ready
     try {
         const note = new Notification(title, {
             body,
             tag: tag || `rtech-${Date.now()}`,
-            icon: '/favicon.ico',
-            silent: true, // we play our own consistent WhatsApp chime
             requireInteraction: false,
         });
         note.onclick = () => {
@@ -142,9 +174,9 @@ export const showNativeNotification = ({ title, body, tag, onClick }) => {
             if (typeof onClick === 'function') onClick();
             note.close();
         };
-        return note;
-    } catch {
-        return null;
+        return { shown: true, via: 'window' };
+    } catch (err) {
+        return { shown: false, reason: err?.message || 'failed' };
     }
 };
 

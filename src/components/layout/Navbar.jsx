@@ -70,17 +70,40 @@ const Navbar = () => {
         if (next) playNotificationChime(true);
     };
 
-    const handleTestNotification = () => {
+    const handleTestNotification = async () => {
         unlockNotificationAudio();
         playNotificationChime(true);
+
+        let perm = notifPermission;
+        if (perm === 'default') {
+            perm = await requestNotificationPermission();
+            setNotifPermission(perm);
+        }
+
+        const nativeRes = await showNativeNotification({
+            title: 'TaskMatrix Test Notification',
+            body: 'Chrome notifications & sound are working!',
+            tag: `tm-test-${Date.now()}`,
+            url: '/',
+        });
+
+        const msg =
+            perm === 'denied'
+                ? 'In-app sound works, but Chrome notifications are BLOCKED. Click the lock/tune icon next to the URL bar and allow Notifications.'
+                : perm === 'unsupported'
+                  ? 'In-app sound works. This browser does not support native notifications (try Chrome Desktop or add to Home Screen).'
+                  : nativeRes?.shown
+                    ? 'In-app alert, sound, and Chrome notification all fired!'
+                    : 'In-app sound alert fired. Allow Chrome Notifications if you do not see the OS banner.';
+
         const fakeAlert = {
             _id: `test-${Date.now()}`,
-            title: 'WhatsApp-Style Sound Alert Ready',
-            message: 'New student instructions & updates will pop up here with sound.',
+            title: perm === 'denied' ? 'Chrome Alerts Blocked' : 'Alert Test',
+            message: msg,
         };
         setToastAlert(fakeAlert);
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = setTimeout(() => setToastAlert(null), 6000);
+        toastTimerRef.current = setTimeout(() => setToastAlert(null), 7000);
     };
 
     const handleNotificationClick = useCallback((n) => {
